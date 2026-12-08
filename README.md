@@ -4,7 +4,7 @@ Code, results and figures for the paper
 
 > Md Sharmon Hossain Arnob, Susmita Biswas Bristy, Judith N. Njoku and Diksha Shukla.
 > **Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?**
-> WACV 2027 Workshops (HOUR), 2027.
+> WACV 2027 Workshops (HOUR), 2027. arXiv: [2612.08255](https://arxiv.org/abs/2612.08255)
 
 The study trains the same classifiers on eye aspect ratio (EAR), mouth aspect ratio (MAR) and absolute head-pose angles from UTA-RLDD, and changes only how the data are split: random frames, held-out recordings or held-out drivers. Head pose raises Random Forest balanced accuracy from 54.46% to 88.12% under random-frame splitting, but gives no improvement once complete recordings or drivers are held out. The notebook reproduces every table, figure and number in the paper and its supplementary material.
 
@@ -69,7 +69,7 @@ Neither dataset can be redistributed here. Obtain them from their owners and pla
 
 **UTA Real-Life Drowsiness Dataset (UTA-RLDD).** Available from the dataset page: https://sites.google.com/view/utarldd/home. Please cite Ghoddoosian, Galib and Athitsos (CVPR Workshops 2019) when using it. Only some participants agreed to have their faces published, so do not publish frames without checking the dataset's consent list.
 
-Our extracted data contain 609,068 frames (every fifth frame) from 178 video files of 60 participants. Five of the 180 intended participant-state videos are not present, and three participant states (drivers 32 and 49 drowsy, driver 42 drowsy) are stored as two files each; each file is treated as one recording. A video whose file name contains `_5` (low vigilance) or `_10` (drowsy) is labelled drowsy; `_0` is alert.
+Our extracted data contain 609,068 frames (every fifth frame) from 178 video files of 60 participants. Five of the 180 intended participant-state videos are not present, and three participant states (drivers 32 and 49 drowsy, driver 42 drowsy) are stored as two files each; each file is treated as one recording. A video whose file name contains `_5` (low vigilance) or `_10` (drowsy) is labeled drowsy; `_0` is alert.
 
 **NTHU Driver Drowsiness Detection dataset (NTHU-DDD).** We used a frame version shared on Kaggle as `nthuddd2` (66,521 images: 36,030 drowsy and 30,491 not drowsy), which is no longer online. Its contents are documented in this public notebook: https://www.kaggle.com/code/huthang/normalize-dataset-drowsiness. The original dataset was introduced by Weng, Lai and Lai, "Driver drowsiness detection via a hierarchical temporal deep belief network", ACCV 2016 Workshops; please cite it and obtain the data from its authors. Face extraction succeeded on 65,859 of the images (36,021 drowsy, 29,838 alert).
 
@@ -106,13 +106,18 @@ The notebook checks itself as it runs: the Random Forest balanced accuracy on he
 ## Citation
 
 ```bibtex
-@inproceedings{arnob2027headpose,
-  title     = {Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?},
-  author    = {Arnob, Md Sharmon Hossain and Bristy, Susmita Biswas and Njoku, Judith N. and Shukla, Diksha},
-  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV) Workshops},
-  year      = {2027}
+@misc{arnob2026headpose,
+  title         = {Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?},
+  author        = {Arnob, Md Sharmon Hossain and Bristy, Susmita Biswas and Njoku, Judith N. and Shukla, Diksha},
+  year          = {2026},
+  eprint        = {2612.08255},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2612.08255}
 }
 ```
+
+This is the arXiv entry. It will be replaced by the WACV 2027 Workshops proceedings citation once the proceedings are published.
 
 ## License
 
