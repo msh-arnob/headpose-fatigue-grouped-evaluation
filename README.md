@@ -6,6 +6,8 @@ Code, results and figures for the paper
 > **Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?**
 > WACV 2027 Workshops (HOUR), 2027. arXiv: [2612.08255](https://arxiv.org/abs/2612.08255)
 
+Project website: <https://msh-arnob.github.io/headpose-fatigue-grouped-evaluation/>
+
 The study trains the same classifiers on eye aspect ratio (EAR), mouth aspect ratio (MAR) and absolute head-pose angles from UTA-RLDD, and changes only how the data are split: random frames, held-out recordings or held-out drivers. Head pose raises Random Forest balanced accuracy from 54.46% to 88.12% under random-frame splitting, but gives no improvement once complete recordings or drivers are held out. The notebook reproduces every table, figure and number in the paper and its supplementary material.
 
 ## Repository contents
