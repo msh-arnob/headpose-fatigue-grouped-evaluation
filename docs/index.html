@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head Pose and Fatigue</title>
+<meta name="description" content="Project page for the WACV 2027 HOUR workshop paper: Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a findings-first research project site for reviewers and poster visitors
+   IDEA a lab field guide: a dark spine of contents on the left, each finding a page that leads with its claim and its live chart
+   PICTURE interactive slope chart of Random Forest scores for seven feature sets across three splits, with the always-drowsy reference
+   COLOUR white pages, ink spine #14171c, carmine for sets with head pose, prussian for sets without, ochre for the Bi-LSTM; night #0f1217
+   TYPE Times New Roman for the paper title and site mark; Public Sans for everything else
+   LAYOUT fixed left spine with title mark and finding list; content column up to 1120px; below 900px the spine becomes a top bar that scrolls sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#14171c,#e8e9ec);--mute:light-dark(#4b5160,#a9aeb9);--line:light-dark(#dcdee3,#2b303a);--soft:light-dark(#f3f4f6,#171b22);--hp:light-dark(#c1121f,#ff6b6b);--no:light-dark(#0b4f8a,#79b4f2);--lstm:light-dark(#9a5a00,#f0b35a);--ref:light-dark(#6b707a,#8a8f99);--spine:#14171c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;text-wrap:balance;font-family:"Times New Roman",Times,"Liberation Serif",serif}
+h2{font-size:clamp(28px,3.2vw,40px);line-height:1.12;letter-spacing:-.01em;font-weight:700;margin-bottom:14px;max-width:30ch}
+h3{font-size:21px;font-weight:700;margin:28px 0 8px}
+p{margin:0 0 14px;max-width:72ch;text-wrap:pretty}
+a{color:var(--no)}
+.scroll{overflow-x:auto}
+img{max-width:100%;height:auto;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+.spine{background:var(--spine);color:#e9eaee;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 22px;display:flex;flex-direction:column;gap:18px}
+.mark{font:700 28px/1.05 "Times New Roman",Times,"Liberation Serif",serif;color:#fff;text-decoration:none}
+.mark small{display:block;font:500 12px/1.4 "Public Sans",sans-serif;color:#aeb3bd;margin-top:8px;letter-spacing:0}
+.spine nav{display:grid;gap:2px}
+.spine .grp{font:600 12px/1.3 "Public Sans",sans-serif;color:#8f96a3;margin:14px 0 4px;text-transform:none}
+.spine a.v{display:block;color:#d5d8de;text-decoration:none;font-size:15px;line-height:1.35;padding:9px 12px;border-radius:8px;border-left:3px solid transparent}
+.spine a.v:hover{background:#20242b;color:#fff}
+.spine a.v[aria-current=page]{background:#252a32;color:#fff;border-left-color:#ff5a64}
+.spine .foot{margin-top:auto;font-size:12px;color:#8f96a3;line-height:1.45}
+.page{padding:clamp(24px,4vw,56px) clamp(16px,4vw,64px);max-width:1180px;width:100%}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.spine{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;padding:10px 16px;overflow-x:auto;overflow-y:hidden;gap:14px}.mark{font-size:22px;flex:none}.mark small,.spine .grp,.spine .foot{display:none}.spine nav{display:flex;gap:4px;flex:none}.spine nav a.v{flex:none}.spine a.v{white-space:nowrap;padding:8px 10px;border-left:0;border-bottom:3px solid transparent;border-radius:6px}.spine a.v[aria-current=page]{border-bottom-color:#ff5a64}}
+.view[hidden]{display:none}
+.lead{font-size:20px;line-height:1.5}
+.kicker{font:700 13px/1.4 "Public Sans",sans-serif;color:var(--hp);margin:0 0 10px;letter-spacing:.02em}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3.5vw,48px)}
+@media(max-width:1200px){.cols{grid-template-columns:minmax(0,1fr)}}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+@media(max-width:1100px){.three{grid-template-columns:minmax(0,1fr)}}
+.claim{border-left:4px solid var(--hp);padding:4px 0 4px 16px;margin:0 0 22px}
+.claim p{margin:0;font-size:18px}
+.pager{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:40px;padding-top:18px}
+.pager a{text-decoration:none;font-weight:600;color:var(--ink);min-height:44px;display:inline-flex;align-items:center}
+.pager a:hover{color:var(--hp)}
+</style>
+<div class="shell">
+<aside class="spine" aria-label="Contents">
+<a class="mark" href="#home">Head Pose<br>&amp; Fatigue<small>WACV 2027 Workshops, HOUR</small></a>
+<nav>
+<a class="v" href="#home">Summary</a>
+<a class="v" href="#design">Study design</a>
+<div class="grp">Findings</div>
+<a class="v" href="#random">Random splits inflate head pose</a>
+<a class="v" href="#identity">Head pose identifies recordings</a>
+<a class="v" href="#importance">Training importance misleads</a>
+<a class="v" href="#robust">The result holds up</a>
+<a class="v" href="#drowsy">Models default to drowsy</a>
+<a class="v" href="#temporal">The Bi-LSTM gain is fragile</a>
+<div class="grp">More</div>
+<a class="v" href="#explore">Explore all results</a>
+<a class="v" href="#resources">Code and citation</a>
+<a class="v" href="#references">References</a>
+</nav>
+<div class="foot">University of Wyoming. Paper: arXiv:2612.08255. Supplement and poster will be shared after the workshop presentation.</div>
+</aside>
+<main class="page">
+
+<style>
+.hero h1{font:700 clamp(34px,4.4vw,58px)/1.08 "Times New Roman",Times,"Liberation Serif",serif;letter-spacing:-.01em;max-width:24ch}
+.auth{font-size:18px;font-weight:600;margin:20px 0 4px}
+.auth sup{font-size:.65em;color:var(--mute)}
+.aff{color:var(--mute);font-size:15px;margin:0;line-height:1.5}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);border-radius:8px;font:600 15px "Public Sans",sans-serif;color:var(--ink);text-decoration:none;background:var(--bg);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn.soon{border-style:dashed;color:var(--mute);border-color:var(--mute);pointer-events:none}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;font:500 14px "Public Sans",sans-serif}
+.seg button{font:inherit;min-height:40px;padding:0 13px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.sets button:focus-visible,.btn:focus-visible,select:focus-visible,.hm button:focus-visible,.spine a:focus-visible{outline:3px solid var(--hp);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 12px}
+.ctl label{font:600 14px "Public Sans",sans-serif;color:var(--mute)}
+select{font:16px "Public Sans",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-family:"Public Sans",sans-serif}
+.plate{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:clamp(18px,3vw,36px);margin-top:18px}
+.plate .fig{height:clamp(360px,40vw,500px)}
+.sets{display:grid;gap:4px;margin:10px 0 0;padding:0;list-style:none}
+.sets button{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;min-height:40px;padding:4px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);font:500 15px "Public Sans",sans-serif;cursor:pointer}
+.sets button:hover{background:var(--soft)}
+.sets button[aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+.sets i{height:4px;border-radius:2px}
+.sets b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.read{font:14px/1.5 "Public Sans",sans-serif;border-top:2px solid var(--ink);margin-top:14px;padding-top:10px}
+.read div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
+.read b{font-variant-numeric:tabular-nums;text-align:right}
+.cap{font:14px/1.45 "Public Sans",sans-serif;color:var(--mute);margin-top:8px;max-width:none}
+@media(max-width:760px){.plate{grid-template-columns:minmax(0,1fr)}}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.key{border-top:3px solid var(--ink);padding-top:10px}
+.key span{display:block;font:600 13px "Public Sans",sans-serif;color:var(--mute)}
+.key strong{display:block;font:800 clamp(24px,2.4vw,32px)/1.1 "Public Sans",sans-serif;white-space:nowrap;margin:4px 0;font-variant-numeric:tabular-nums}
+.key em{font:13px "Public Sans",sans-serif;font-style:normal;color:var(--mute)}
+.key.hot strong{color:var(--hp)}
+@media(max-width:1100px){.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.find{list-style:none;padding:0;margin:0}
+.find a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.find a b{font:700 19px/1.3 "Times New Roman",Times,"Liberation Serif",serif;display:block}
+.find a span{color:var(--mute);font-size:15px}
+.find a i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;color:var(--hp);white-space:nowrap}
+.find a:hover b{color:var(--hp)}
+</style>
+
+<section class="view" id="v-home" aria-label="Summary">
+<header class="hero">
+<h1>Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?</h1>
+<p class="auth">Md Sharmon Hossain Arnob<sup>1</sup>, Susmita Biswas Bristy<sup>2</sup>, Judith N. Njoku<sup>2</sup> and Diksha Shukla<sup>2,*</sup></p>
+<p class="aff"><sup>1</sup> Civil Engineering, University of Wyoming, Laramie, WY, USA<br><sup>2</sup> Electrical Engineering and Computer Science (EECS), University of Wyoming, Laramie, WY, USA<br><sup>*</sup> Corresponding author: dshukla@uwyo.edu</p>
+<div class="btns">
+<a class="btn main" href="https://github.com/msh-arnob/headpose-fatigue-grouped-evaluation">Code and results on GitHub</a>
+<a class="btn" href="#resources">Cite</a>
+<a class="btn" href="https://arxiv.org/abs/2612.08255">Paper on arXiv</a>
+<span class="btn soon">Supplement and poster: after the workshop presentation</span>
+</div>
+</header>
+
+<section style="margin-top:40px" aria-labelledby="h-plate">
+<h2 id="h-plate">Head pose looks powerful only when test frames come from training recordings</h2>
+<p class="lead">Many fatigue detectors are tested on randomly split video frames, so near-identical frames from one recording land on both sides of the split. Holding the features and models fixed and changing only the split shows what head pose really adds.</p>
+<div class="ctl"><div class="seg" role="group" aria-label="Metric" id="metricSeg"></div></div>
+<div class="plate">
+<figure style="margin:0">
+<div class="fig" id="slope" role="img" aria-label="Slope chart of Random Forest scores for seven feature sets under random-frame, recording-held-out and subject-held-out splits."></div>
+<figcaption class="cap" id="slopeCap"></figcaption>
+</figure>
+<div>
+<div style="font:600 14px 'Public Sans',sans-serif;color:var(--mute)">Feature set, select to highlight</div>
+<ul class="sets" id="setList"></ul>
+<div class="read" id="readout" aria-live="polite"></div>
+</div>
+</div>
+<div class="keys">
+<div class="key hot"><span>Random-frame split</span><strong>54.46 → 88.12</strong><em>EAR + MAR → Full Set, +33.66 points</em></div>
+<div class="key"><span>Recording held out</span><strong>50.52 → 47.22</strong><em>EAR + MAR → Full Set</em></div>
+<div class="key"><span>Subject held out</span><strong>53.35 → 50.70</strong><em>EAR + MAR → Full Set</em></div>
+<div class="key"><span>Recording identity probe</span><strong>52.66 vs 9.35</strong><em>head pose vs EAR + MAR, 178 recordings</em></div>
+</div>
+</section>
+
+<section style="margin-top:48px" class="cols" aria-labelledby="h-find">
+<div>
+<h2 id="h-find">Six findings</h2>
+<p>The study uses 609,068 frames from 178 UTA-RLDD recordings of 60 drivers, with eye aspect ratio (EAR), mouth aspect ratio (MAR) and three head-pose angles in seven combinations. Five models are tested under three splits: random frames, held-out recordings and held-out drivers, scored by balanced accuracy, where 50% is chance.</p>
+<p><b>Takeaway:</b> a feature that only helps under random-frame splitting should not be credited with detecting fatigue. Test feature usefulness with splits that match deployment, holding out whole recordings and drivers.</p>
+</div>
+<ul class="find">
+<li><a href="#random"><div><b>Random splits inflate head pose</b><span>Big gain on random frames, none on held-out recordings or drivers.</span></div><i>+33.66</i></a></li>
+<li><a href="#identity"><div><b>Head pose identifies recordings</b><span>It names the recording of a frame 52.66% of the time.</span></div><i>52.66%</i></a></li>
+<li><a href="#importance"><div><b>Training importance misleads</b><span>Pose angles top training importance but add nothing on new drivers.</span></div><i>0.25</i></a></li>
+<li><a href="#robust"><div><b>The result holds up</b><span>Six partitions per split and three angle encodings.</span></div><i>6 of 6</i></a></li>
+<li><a href="#drowsy"><div><b>Models default to drowsy</b><span>On new drivers and new data, alert frames are mostly missed.</span></div><i>3.64%</i></a></li>
+<li><a href="#temporal"><div><b>The Bi-LSTM gain is fragile</b><span>Validation-selected checkpoints fall back to 50%.</span></div><i>58.32</i></a></li>
+</ul>
+</section>
+</section>
+
+<style>
+.tb{border-collapse:collapse;width:100%;font:14px/1.4 "Public Sans",sans-serif;font-variant-numeric:tabular-nums}
+.tb caption{caption-side:top;text-align:left;font:700 14px/1.4 "Public Sans",sans-serif;color:var(--ink);padding-bottom:8px}
+.tb th{text-align:right;font-weight:700;padding:8px 10px;border-bottom:2px solid var(--ink);vertical-align:bottom}
+.tb td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td:first-child{white-space:normal}
+@media(min-width:761px){.scroll{overflow-x:visible}}
+.tb th:first-child,.tb td:first-child,.tb .l{text-align:left}
+.tb tr.hl td{font-weight:700;background:var(--soft)}
+.tb td.hp{color:var(--hp);font-weight:700}
+.note{font:13px/1.45 "Public Sans",sans-serif;color:var(--mute);margin-top:6px}
+.desc{font-size:15px;color:var(--mute);margin-top:8px}
+.shot{background:#fff;border:1px solid var(--line);padding:8px;margin:0;align-self:start}
+.shot figcaption{font:600 14px/1.45 "Public Sans",sans-serif;color:#14171c;padding:8px 4px 2px}
+.eq{font:15px/1.6 "Public Sans",sans-serif;background:var(--soft);padding:12px 14px;margin:0 0 14px;overflow-x:auto}
+a.c{text-decoration:none;font-size:.85em;font-weight:600}
+</style>
+
+<section class="view" id="v-design" hidden aria-label="Study design">
+<p class="kicker">Study design</p>
+<h2>One pipeline, three ways to split the same frames</h2>
+<div class="claim"><p>Features, model settings and data stay fixed. Only the way frames are split into training and test sets changes.</p></div>
+<figure class="shot" style="max-width:1100px"><img src="assets/fig1_overview.png" alt="Overview of the datasets, evaluation splits, models and facial features" width="1800" height="1016" loading="lazy"><figcaption>Overview of the datasets, evaluation splits, models, and facial features</figcaption></figure>
+<div class="three" style="margin-top:26px">
+<div>
+<h3 style="margin-top:0">Data</h3>
+<p>UTA-RLDD <a class="c" href="#references">[12]</a>: 609,068 frames (every fifth frame) from 178 video files of 60 drivers. Low-vigilance and drowsy videos form one drowsy class (66.9% of frames); each frame takes its video's label. External test: 65,859 processed NTHU-DDD images <a class="c" href="#references">[25]</a>, scored without retraining.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Features</h3>
+<p>MediaPipe Face Mesh <a class="c" href="#references">[15, 17]</a> gives EAR <a class="c" href="#references">[22]</a>, MAR, and yaw, pitch and roll from a Perspective-n-Point fit to a generic 3D face <a class="c" href="#references">[18]</a>. Angles are used as extracted. Three groups give seven feature sets; the Full Set has all five inputs.</p>
+<p class="eq">EAR = (‖p2 − p6‖ + ‖p3 − p5‖) / (2‖p1 − p4‖) &nbsp;&nbsp; MAR = ‖p13 − p14‖ / ‖p78 − p308‖</p>
+</div>
+<div>
+<h3 style="margin-top:0">Models and metric</h3>
+<p>Random Forest (100 trees, seed 42) as the main model, plus Decision Tree, Logistic Regression, Linear SVM and a Bi-LSTM on 30-frame windows. Balanced accuracy is the main metric: always guessing drowsy scores 50%.</p>
+</div>
+</div>
+<div class="scroll" style="margin-top:20px;max-width:860px"><table class="tb"><caption>Training and test composition of the three evaluation splits (train / test)</caption><thead><tr><th></th><th>Random frame</th><th>Recording held out</th><th>Subject held out</th></tr></thead><tbody>
+<tr><td>Frames</td><td>487,254 / 121,814</td><td>490,625 / 118,443</td><td>474,520 / 134,548</td></tr>
+<tr><td>Recordings</td><td>178 / 178</td><td>142 / 36</td><td>142 / 36</td></tr>
+<tr><td>Drivers</td><td>60 / 60</td><td>58 / 26</td><td>48 / 12</td></tr>
+<tr><td>Shared drivers</td><td>60</td><td>24</td><td>0</td></tr>
+<tr><td>Test drowsy share</td><td>66.8%</td><td>76.79%</td><td>67.44%</td></tr>
+</tbody></table></div>
+<p class="desc">Random frame: every recording appears on both sides. Recording held out: no shared recordings, but 24 of 26 test drivers appear in training. Subject held out: 12 drivers never seen in training, the only split that speaks to new drivers.</p>
+<details style="margin-top:12px"><summary class="sum">Driver IDs in every subject-level partition</summary><div class="scroll"><table class="tb"><thead><tr><th>Partition</th><th class="l">Driver IDs</th></tr></thead><tbody id="t7"></tbody></table></div></details>
+<nav class="pager"><a href="#home">← Summary</a><a href="#random">Random splits inflate head pose →</a></nav>
+</section>
+
+<style>
+.hm{display:grid;gap:3px;font:14px "Public Sans",sans-serif;min-width:560px}
+.hm .h{font-weight:700;color:var(--mute);padding:6px 4px;align-self:end}
+.hm .r{font-weight:700;padding:6px 8px 6px 0;align-self:center}
+.hm button{min-height:46px;border:0;border-radius:4px;font:700 15px "Public Sans",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink)}
+.hm button.dk{color:#fff}
+.hm button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.hm .na{background:var(--soft);color:var(--mute);display:flex;align-items:center;justify-content:center;border-radius:4px}
+.detail{font:15px/1.5 "Public Sans",sans-serif;margin-top:12px;min-height:3em;max-width:none}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font:700 16px/1.4 "Public Sans",sans-serif;min-height:44px;display:flex;align-items:center}
+</style>
+<section class="view" id="v-random" hidden aria-label="Random splits inflate head pose">
+<p class="kicker">Finding 1</p>
+<h2>Random splits inflate head pose</h2>
+<div class="claim"><p>Every feature set with head pose scores 79.46% to 88.12% on random frames but only 47.22% to 51.26% once recordings or drivers are held out. Sets without head pose stay between 49.96% and 54.46% under every split.</p></div>
+<h3 style="margin-top:0">Every model and feature set</h3>
+<div class="ctl">
+<div class="seg" role="group" aria-label="Evaluation" id="evSeg"></div>
+<div class="seg" role="group" aria-label="Metric" id="hmMetricSeg"></div>
+</div>
+<div class="scroll"><div class="hm" id="hm"></div></div>
+<p class="detail" id="hmDetail" aria-live="polite"></p>
+<p class="note" id="hmNote" style="max-width:none"></p>
+<div class="cols" style="margin-top:22px">
+<div>
+<div class="scroll"><table class="tb" id="t2"><caption>Random Forest balanced accuracy (%) across feature sets and evaluation splits</caption><thead><tr><th>Feature set</th><th>Random frame</th><th>Recording held out</th><th>Subject held out</th></tr></thead><tbody></tbody></table></div>
+<p class="desc">On held-out drivers, adding head pose changes balanced accuracy by −2.65 points, with a 95% interval of −9.62 to 4.32: no measurable help or harm. On held-out recordings, every set with head pose dips just below 50%.</p>
+</div>
+<div>
+<figure class="shot"><img src="assets/fig2_protocol_drop.png" alt="Drop in balanced accuracy and accuracy from random splitting to subject holdout" width="1800" height="812" loading="lazy"><figcaption>Drop in (a) balanced accuracy and (b) accuracy, in points, from random splitting to subject holdout</figcaption></figure>
+<p class="desc">Tree models lose 25.0 to 37.4 points on sets with head pose. Linear models barely move, but only because they predict almost everything as drowsy under every split.</p>
+</div>
+</div>
+<details style="margin-top:12px"><summary>Held-out balanced accuracy across models and feature sets</summary><figure class="shot" style="max-width:520px"><img src="assets/fig5_ba_by_model.png" alt="Subject-held-out balanced accuracy across models and feature sets" width="1100" height="1670" loading="lazy"><figcaption>Subject-held-out balanced accuracy across models and feature sets on UTA-RLDD</figcaption></figure><p class="desc">Each bar is one model and feature set scored on the 12 held-out drivers. Every combination lands between 48.4% and 58.3%. The best static result is Random Forest with EAR + MAR at 53.35%, and the highest overall is the Bi-LSTM with EAR + MAR at 58.32%. For Random Forest, Decision Tree and the Bi-LSTM, adding head pose to EAR + MAR lowers the score.</p></details>
+<nav class="pager"><a href="#design">← Study design</a><a href="#identity">Head pose identifies recordings →</a></nav>
+</section>
+
+<style>
+.bars{display:grid;gap:10px;font:15px "Public Sans",sans-serif;margin:12px 0 6px}
+.bar{display:grid;grid-template-columns:10em minmax(0,1fr) 4.5em;gap:12px;align-items:center}
+.bar div{height:28px;background:var(--soft)}.bar div i{display:block;height:100%;transition:width .4s}
+.bar b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:520px){.bar{grid-template-columns:7.5em minmax(0,1fr) 4em}}
+</style>
+<section class="view" id="v-identity" hidden aria-label="Head pose identifies recordings">
+<p class="kicker">Finding 2</p>
+<h2>Head pose identifies recordings and drivers, not fatigue</h2>
+<div class="claim"><p>Asked which recording a frame came from, a Random Forest using only head pose is right 52.66% of the time, against 9.35% for EAR + MAR. The angles mostly capture camera placement and posture, which differ between recordings far more than between alert and drowsy states.</p></div>
+<div class="cols">
+<div>
+<div class="seg" role="group" aria-label="Target" id="prSeg"></div>
+<div class="bars" id="probe"></div>
+<div class="scroll" style="margin-top:12px"><table class="tb"><caption>Accuracy (%) of a Random Forest that identifies the recording or driver of a frame</caption><thead><tr><th>Target</th><th>EAR + MAR</th><th>Head pose, raw</th><th>Head pose, sin/cos</th><th>Most frequent</th></tr></thead><tbody>
+<tr><td>Recording (178 classes)</td><td>9.35</td><td class="hp">52.66</td><td class="hp">53.55</td><td>1.12</td></tr>
+<tr><td>Driver (60 classes)</td><td>12.76</td><td class="hp">54.90</td><td class="hp">56.25</td><td>2.70</td></tr></tbody></table></div>
+<p class="desc">80/20 random frames, 50,000 frames sampled for each side. Most frequent is the share of test frames from the most common recording or driver.</p>
+<div class="scroll" style="margin-top:16px"><table class="tb"><caption>Share of each feature's variance that lies between recordings and between drivers</caption><thead><tr><th>Feature</th><th>Between recordings</th><th>Between drivers</th></tr></thead><tbody>
+<tr><td>EAR</td><td>0.41</td><td>0.26</td></tr><tr><td>MAR</td><td>0.15</td><td>0.06</td></tr><tr><td>Pitch (recentered)</td><td class="hp">0.56</td><td>0.35</td></tr><tr><td>Yaw</td><td class="hp">0.65</td><td>0.38</td></tr><tr><td>Roll</td><td>0.25</td><td>0.17</td></tr></tbody></table></div>
+</div>
+<div>
+<figure class="shot"><img src="assets/figS5_head_pose_by_recording.png" alt="Head-pose angle densities by class and the median of each recording" width="1800" height="919" loading="lazy"><figcaption>Head-pose angles in UTA-RLDD: frame densities by class (top) and the median of each of the 178 recordings with 25th to 75th percentile bars (bottom)</figcaption></figure>
+<p class="desc">Recording medians span about 70° in yaw and 50° in pitch. Alert and drowsy recordings differ by only 4.3° in yaw and 1.9° in pitch on average.</p>
+<div class="scroll" style="margin-top:14px"><table class="tb"><caption>Random Forest frame accuracy (%) on held-out recordings, by the labels of the same driver's training recordings</caption><thead><tr><th>Driver's training recordings</th><th>Recordings</th><th>Frames</th><th>EAR + MAR</th><th>Full Set</th></tr></thead><tbody>
+<tr><td>Opposite label only</td><td>16</td><td>55,714</td><td>58.7</td><td class="hp">50.0</td></tr><tr><td>Both labels</td><td>13</td><td>39,224</td><td>68.8</td><td class="hp">77.4</td></tr><tr><td>Same label only</td><td>2</td><td>5,424</td><td>51.0</td><td>44.7</td></tr><tr><td>Driver not in training</td><td>5</td><td>18,081</td><td>50.2</td><td>50.4</td></tr></tbody></table></div>
+<p class="desc">When a driver's other recordings carry only the opposite label, head pose pulls predictions toward that label and accuracy falls from 58.7% to 50.0%. This partly explains the below-chance scores on held-out recordings.</p>
+</div>
+</div>
+<nav class="pager"><a href="#random">← Random splits inflate head pose</a><a href="#importance">Training importance misleads →</a></nav>
+</section>
+
+<section class="view" id="v-importance" hidden aria-label="Training importance misleads">
+<p class="kicker">Finding 3</p>
+<h2>Training importance points the wrong way</h2>
+<div class="claim"><p>Yaw, pitch and roll get the highest importance during training (0.23 to 0.25). On new drivers, shuffling any of them does not lower balanced accuracy; EAR is the only feature whose shuffling does, by 2.72 points.</p></div>
+<div class="cols">
+<figure class="shot"><img src="assets/fig3_importance.png" alt="Impurity importance on training data versus permutation importance on held-out drivers" width="1800" height="660" loading="lazy"><figcaption>Random Forest feature importance under subject-held-out evaluation</figcaption></figure>
+<div>
+<div class="scroll"><table class="tb"><caption>Impurity and permutation importance, Full Set Random Forest on held-out drivers</caption><thead><tr><th>Feature</th><th>Impurity importance</th><th>Drop when shuffled (points)</th><th>Std over 10 shuffles</th></tr></thead><tbody>
+<tr><td>Yaw</td><td>0.25</td><td>−0.90</td><td>0.08</td></tr><tr><td>Pitch</td><td>0.23</td><td>−2.33</td><td>0.11</td></tr><tr><td>Roll</td><td>0.23</td><td>−0.55</td><td>0.06</td></tr><tr><td>EAR</td><td>0.17</td><td class="hp">+2.72</td><td>0.12</td></tr><tr><td>MAR</td><td>0.12</td><td>−0.60</td><td>0.04</td></tr></tbody></table></div>
+<p class="desc">Impurity importance counts how often a feature is used to split the training data, and is known to favor some variable types <a class="c" href="#references">[23]</a>. It says nothing about whether the feature helps on new drivers.</p>
+</div>
+</div>
+<nav class="pager"><a href="#identity">← Head pose identifies recordings</a><a href="#robust">The result holds up →</a></nav>
+</section>
+
+<section class="view" id="v-robust" hidden aria-label="The result holds up">
+<p class="kicker">Finding 4</p>
+<h2>The result holds across partitions and angle encodings</h2>
+<div class="claim"><p>Across six recording-held-out partitions, head pose lowered balanced accuracy every time, by 0.27 to 3.46 points. Across six subject-held-out partitions, its effect ranged from −2.65 to +2.65 points with no consistent direction.</p></div>
+<div class="ctl"><div class="seg" role="group" aria-label="Split" id="rbSeg"></div><span class="note" style="margin:0"><span style="color:var(--no)">●</span> EAR + MAR &nbsp; <span style="color:var(--hp)">●</span> Full Set, raw angles</span></div>
+<div class="fig" id="dumb" style="height:380px" role="img" aria-label="Balanced accuracy of EAR + MAR and Full Set in each partition"></div>
+<div style="margin-top:22px">
+<div class="scroll"><table class="tb" id="t5"><caption>Random Forest balanced accuracy on the main subject-held-out partition and five more partitions of 12 drivers</caption><thead><tr><th>Partition</th><th>EAR + MAR</th><th>Full Set, raw</th><th>Recentered pitch</th><th>Sin/cos</th><th>Difference</th></tr></thead><tbody></tbody></table></div>
+<p class="desc">The 60 drivers were shuffled once and split into five groups of 12, so each driver is held out exactly once. Difference: Full Set with raw angles minus EAR + MAR.</p>
+</div>
+<div class="cols" style="margin-top:22px">
+<div>
+<div class="scroll"><table class="tb" id="t6"><caption>Random Forest balanced accuracy on the main recording-held-out partition and five more</caption><thead><tr><th>Seed</th><th>EAR + MAR</th><th>Full Set</th><th>Difference</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div>
+<div class="scroll"><table class="tb"><caption>Random-frame balanced accuracy with each angle encoding</caption><thead><tr><th>Feature set</th><th>Bal. acc.</th></tr></thead><tbody>
+<tr><td>EAR + MAR</td><td>54.46</td></tr><tr><td>Full Set, raw angles</td><td class="hp">88.12</td></tr><tr><td>Full Set, recentered pitch</td><td class="hp">88.18</td></tr><tr><td>Full Set, sin/cos angles</td><td class="hp">88.18</td></tr></tbody></table></div>
+<p class="desc">Pitch sits within 30° of ±180° for 98.6% of frames, so pitch was also recentered and all angles were encoded as sine and cosine. The random-frame gain survives every encoding.</p>
+</div>
+</div>
+<nav class="pager"><a href="#importance">← Training importance misleads</a><a href="#drowsy">Models default to drowsy →</a></nav>
+</section>
+
+<section class="view" id="v-drowsy" hidden aria-label="Models default to drowsy">
+<p class="kicker">Finding 5</p>
+<h2>On new drivers and new data, models default to drowsy</h2>
+<div class="claim"><p>On held-out drivers, tree models find only 27.7% to 37.9% of alert frames and linear models 0.1% to 13.6%. On NTHU-DDD the Full Set Random Forest finds 3.64% of alert images, and its 54.80% accuracy almost equals the 54.69% of always guessing drowsy.</p></div>
+<div class="scroll"><table class="tb" id="t4"><caption>Static-classifier results on held-out UTA-RLDD subjects and NTHU-DDD (%)</caption><thead><tr><th>Model</th><th class="l">Features</th><th>UTA BA</th><th>UTA DR</th><th>UTA AR</th><th>NTHU BA</th><th>NTHU DR</th><th>NTHU AR</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="max-width:none">BA balanced accuracy, DR drowsy recall, AR alert recall. RF Random Forest, DT Decision Tree, LR Logistic Regression, SVM Linear SVM.</p>
+<p class="desc">Adding head pose cuts NTHU-DDD alert recall from 21.20% to 3.64% for Random Forest. Labels and recording conditions differ between the datasets, so this shows limited transfer, not a benchmark.</p>
+<div class="cols" style="margin-top:20px;align-items:start">
+<figure class="shot"><img src="assets/fig6_confusion.png" alt="Subject-held-out Full Set confusion matrices for Random Forest, Linear SVM and Bi-LSTM" width="1800" height="1945" loading="lazy"><figcaption>Subject-held-out Full Set confusion matrices for Random Forest, Linear SVM, and Bi-LSTM</figcaption></figure>
+<div>
+<p class="desc">Rows are the true class and columns the predicted class, for the Full Set on the 12 held-out drivers. All three models send most alert observations to drowsy. Random Forest labels 31,671 of 43,813 alert frames drowsy (alert recall 27.71%), Linear SVM 40,508 of 43,813 (7.54%), and the Bi-LSTM 26,897 of 43,453 alert windows (38.10%). Balanced accuracy stays at 50.17% to 56.22%, even though each model gets most drowsy observations right.</p>
+</div>
+</div>
+<h3 style="margin-top:36px">Driver by driver</h3>
+<p>Each row is one held-out driver. EAR + MAR stays in a narrow band; sets with head pose swing from below 30% to near 80%.</p>
+<div class="ctl"><label for="drSet">Feature set</label><select id="drSet"></select><span class="note" style="margin:0"><span style="color:var(--no)">●</span> Random Forest &nbsp; <span style="color:var(--lstm)">●</span> Bi-LSTM &nbsp; ◇ pooled</span></div>
+<div class="plate" style="margin-top:6px">
+<div class="fig" id="drv" style="height:520px" role="img" aria-label="Balanced accuracy for each held-out driver"></div>
+<div class="read" id="drRead" aria-live="polite" style="margin-top:0"></div>
+</div>
+<details style="margin-top:16px"><summary>More confusion matrices and the per-driver grid</summary>
+<div class="cols" style="align-items:start">
+<div><figure class="shot"><img src="assets/figS2_confusion_lr_dt.png" alt="Full Set confusion matrices for Logistic Regression and Decision Tree" width="1800" height="946" loading="lazy"><figcaption>Full Set confusion matrices for Logistic Regression and Decision Tree on the 12 held-out drivers</figcaption></figure>
+<p class="desc">Logistic Regression finds 13.62% of alert frames and the Decision Tree 36.86%, yet their balanced accuracies are close (50.84% and 51.75%). Similar scores can hide very different error patterns.</p>
+<figure class="shot" style="margin-top:14px"><img src="assets/figS3_confusion_nthu.png" alt="Full Set confusion matrices on NTHU-DDD" width="1800" height="1822" loading="lazy"><figcaption>Full Set confusion matrices for models trained on UTA-RLDD and evaluated on NTHU-DDD</figcaption></figure>
+<p class="desc">Trained on UTA-RLDD and applied to NTHU-DDD without retraining, the models label nearly every image drowsy: alert recall is 3.64% for Random Forest, 12.75% for the Decision Tree, 0.90% for Logistic Regression and 0.84% for Linear SVM.</p></div>
+<div><figure class="shot"><img src="assets/figS1_per_driver.png" alt="Balanced accuracy for each held-out driver by model and feature set" width="1800" height="1720" loading="lazy"><figcaption>Balanced accuracy for each of the 12 held-out drivers by model and feature set</figcaption></figure>
+<p class="desc">Each cell is one held-out driver scored by one model and feature set. Scores vary widely between drivers, most of all for sets with head pose: the Full Set Random Forest ranges from 25.5% to 77.3% across drivers, while EAR + MAR stays between 44.7% and 60.0%.</p></div>
+</div>
+</details>
+<nav class="pager"><a href="#robust">← The result holds up</a><a href="#temporal">The Bi-LSTM gain is fragile →</a></nav>
+</section>
+
+<section class="view" id="v-temporal" hidden aria-label="The Bi-LSTM gain is fragile">
+<p class="kicker">Finding 6</p>
+<h2>The Bi-LSTM gain is fragile</h2>
+<div class="claim"><p>At epoch 20 the Bi-LSTM on EAR + MAR reaches 58.32%, 4.97 points above Random Forest. But on held-out drivers its validation loss rises from the first epoch, and checkpoints chosen by validation loss score 50.00% and 49.23%.</p></div>
+<div class="ctl">
+<label for="lsSet">Feature set</label><select id="lsSet"></select>
+<div class="seg" role="group" aria-label="Protocol" id="lsSeg"></div>
+</div>
+<div class="plate" style="margin-top:6px">
+<figure style="margin:0"><div class="fig" id="loss" style="height:clamp(300px,34vw,420px)" role="img" aria-label="Training and validation loss over 20 epochs"></div><figcaption class="cap" id="lossCap"></figcaption></figure>
+<div class="read" id="lossRead" aria-live="polite" style="margin-top:0"></div>
+</div>
+<div class="cols" style="margin-top:24px">
+<div>
+<div class="scroll"><table class="tb"><caption>Subject-held-out Bi-LSTM balanced accuracy (%) by checkpoint</caption><thead><tr><th>Checkpoint</th><th>EAR + MAR</th><th>Full Set</th></tr></thead><tbody>
+<tr><td>Original, epoch 20</td><td>58.32</td><td>56.22</td></tr><tr><td>Rerun, epoch 20</td><td>58.43</td><td>52.87</td></tr><tr><td>Rerun, selected checkpoint</td><td>50.00</td><td>49.23</td></tr><tr><td>Selected epoch</td><td>2</td><td>1</td></tr></tbody></table></div>
+<p class="desc">The selected EAR + MAR checkpoint predicts every window as drowsy. The Full Set epoch-20 score also moved from 56.22% to 52.87% between identical runs, so the temporal result is supporting evidence only.</p>
+</div>
+<div>
+<div class="scroll"><table class="tb"><caption>Bi-LSTM results on the 12 held-out drivers, scored on windows (%)</caption><thead><tr><th>Feature set</th><th>Acc.</th><th>Bal. acc.</th><th>Drowsy rec.</th><th>Alert rec.</th></tr></thead><tbody id="s3t"></tbody></table></div>
+</div>
+</div>
+<details style="margin-top:14px"><summary>Loss curves</summary>
+<div class="cols" style="align-items:start"><div><figure class="shot"><img src="assets/fig4_loss_curves.png" alt="Bi-LSTM loss curves for EAR + MAR and the Full Set" width="1800" height="1348" loading="lazy"><figcaption>Bi-LSTM loss curves under random-window and subject-held-out evaluation</figcaption></figure>
+<p class="desc">Training and validation loss per epoch for EAR + MAR and the Full Set. Under random windows, validation loss falls with training loss (Full Set: 0.26 at epoch 20). On held-out drivers, Full Set validation loss is lowest at epoch 1 (0.63) and rises to 1.21 by epoch 20 while training loss falls to 0.18. EAR + MAR stays near the 0.63 constant-prediction reference, ending at 0.69.</p></div><div>
+<figure class="shot"><img src="assets/figS4_loss_curves_other_sets.png" alt="Bi-LSTM loss curves for the five other feature sets" width="1400" height="1868" loading="lazy"><figcaption>Bi-LSTM loss curves for the other five feature sets (left: random windows; right: held-out drivers)</figcaption></figure>
+<p class="desc">The same curves for the other five feature sets. They show the same pattern: random-window validation can look favorable because overlapping windows cross partitions, while held-out-driver validation tests transfer to new drivers directly.</p></div></div>
+</details>
+<nav class="pager"><a href="#drowsy">← Models default to drowsy</a><a href="#explore">Explore all results →</a></nav>
+</section>
+
+<style>
+.tb th button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;text-align:inherit;min-height:32px}
+.tb th button::after{content:" ↕";color:var(--mute)}
+.tb th button[data-dir=asc]::after{content:" ↑"}.tb th button[data-dir=desc]::after{content:" ↓"}
+</style>
+<section class="view" id="v-explore" hidden aria-label="Explore all results">
+<p class="kicker">Explore</p>
+<h2>Every result table, sortable</h2>
+<p>All values are percentages. Precision and F1 treat drowsy as the positive class. Choose a table, then select a column heading to sort.</p>
+<div class="ctl"><label for="tbPick">Table</label><select id="tbPick"></select></div>
+<p class="desc" id="tbNote"></p>
+<div class="scroll"><table class="tb" id="tbView"><thead></thead><tbody></tbody></table></div>
+<nav class="pager"><a href="#temporal">← The Bi-LSTM gain is fragile</a><a href="#resources">Code and citation →</a></nav>
+</section>
+
+<style>
+.refs{list-style:none;padding:0;margin:0}
+.refs li{display:grid;grid-template-columns:2.8em minmax(0,1fr);gap:4px;font-size:15px;line-height:1.5;padding:8px 0;border-top:1px solid var(--line)}
+.refs li>b{color:var(--mute);font-weight:700}
+.refs a{font-weight:600;white-space:nowrap}
+.qr{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.qr .btn{height:auto;padding:8px 14px;overflow-wrap:anywhere}
+.qr img{width:120px;height:120px;background:#fff;padding:6px;border:1px solid var(--line)}
+pre{background:var(--spine);color:#f2f3f5;padding:16px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0;overflow-x:auto;border-radius:8px}
+</style>
+<section class="view" id="v-resources" hidden aria-label="Code, citation and references">
+<p class="kicker">Resources</p>
+<h2>Code and citation</h2>
+<div class="cols">
+<div>
+<h3 style="margin-top:0">Paper</h3>
+<p>The paper is on arXiv: <a href="https://arxiv.org/abs/2612.08255">arXiv:2612.08255</a>. The supplement and poster will be posted here after the paper is presented at the WACV 2027 HOUR workshop in Orlando on January 4, 2027.</p>
+<h3>Code</h3>
+<p>The repository holds the notebook that reproduces every table, figure and number, the result files and the environment. Raw videos and extracted features are not shared.</p>
+<div class="qr"><img src="assets/qr_repo.png" alt="QR code for the GitHub repository" width="120" height="120"><a class="btn" href="https://github.com/msh-arnob/headpose-fatigue-grouped-evaluation">github.com/msh-arnob/headpose-fatigue-grouped-evaluation</a></div>
+<h3>Data</h3>
+<p>UTA-RLDD from its <a href="https://sites.google.com/view/utarldd/home">dataset page</a> <a class="c" href="#references">[12]</a>; NTHU-DDD from its authors <a class="c" href="#references">[25]</a>.</p>
+<h3>Contact</h3>
+<p>Corresponding author: Diksha Shukla, dshukla@uwyo.edu</p>
+<p>Questions about the code or this website: Md Sharmon Hossain Arnob, marnob@uwyo.edu</p>
+</div>
+<div>
+<h3 style="margin-top:0">Citation</h3>
+<pre id="bib">@misc{arnob2026headpose,
+  title         = {Do Absolute Head-Pose Angles Help Fatigue Detection on Unseen Recordings and Drivers?},
+  author        = {Arnob, Md Sharmon Hossain and Bristy, Susmita Biswas and Njoku, Judith N. and Shukla, Diksha},
+  year          = {2026},
+  eprint        = {2612.08255},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2612.08255}
+}</pre>
+<button class="btn" id="cp" type="button" style="margin-top:10px">Copy BibTeX</button>
+<p class="note">arXiv entry for now. It will be replaced by the WACV 2027 Workshops proceedings citation once the proceedings are published.</p>
+</div>
+</div>
+<nav class="pager"><a href="#explore">← Explore all results</a><a href="#references">References →</a></nav>
+</section>
+
+<section class="view" id="v-references" hidden aria-label="References">
+<p class="kicker">References</p>
+<h2>References</h2>
+<ol class="refs" id="refs"></ol>
+<nav class="pager"><a href="#resources">← Code and citation</a><a href="#home">Summary →</a></nav>
+</section>
+
+<footer style="margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)">Md Sharmon Hossain Arnob, Susmita Biswas Bristy, Judith N. Njoku and Diksha Shukla, University of Wyoming. Code released under the MIT License. Datasets remain under the terms set by their owners.</footer>
+</main>
+</div>
+
+<script src="assets/data.js"></script>
+<script>
+{
+const D=window.DATA||{};
+const q=s=>document.querySelector(s);
+const f2=v=>v==null?"n/a":Number(v).toFixed(2);
+const SETS=D.sets||[];
+const HP=s=>s.includes("Head Pose")||s==="Full Set";
+const SPL=["Random frame","Recording held out","Subject held out"];
+const MET={ba:"Balanced accuracy",acc:"Accuracy",ar:"Alert recall",dr:"Drowsy recall"};
+const REF={ba:[50,50,50],acc:[66.8,76.79,67.44],ar:[0,0,0],dr:[100,100,100]};
+const DOM={ba:[40,95],acc:[50,95],ar:[0,100],dr:[40,100]};
+const draws=[];
+const watch=(el,fn)=>{draws.push(fn);const ro=new ResizeObserver(()=>fn());ro.observe(el)};
+const seg=(el,opts,cur,on)=>{el.innerHTML=opts.map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${k===cur}">${t}</button>`).join("");el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));on(b.dataset.k)})};
+
+const VIEWS=["home","design","random","identity","importance","robust","drowsy","temporal","explore","resources","references"];
+const route=()=>{const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:"home";VIEWS.forEach(x=>{q("#v-"+x).hidden=x!==v});document.querySelectorAll(".spine a.v").forEach(a=>{a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")});const cur=document.querySelector(".spine a.v[aria-current]");if(cur&&window.innerWidth<=900)cur.scrollIntoView({block:"nearest",inline:"center"});if(VIEWS.includes(h))window.scrollTo(0,0);requestAnimationFrame(()=>draws.forEach(fn=>fn()))};
+window.addEventListener("hashchange",route);
+
+/* references, with links checked against the publisher or archive pages */
+const BIB=[
+["AAA Foundation for Traffic Safety. Prevalence of self-reported drowsy driving, United States: 2015. Technical report, AAA Foundation for Traffic Safety, 2015.","https://aaafoundation.org/prevalence-self-reported-drowsy-driving-united-states-2015/","Report"],
+["Olusola Olajide Ajayi, Anish Mathew Kurien, Karim Djouani, and Lamine Dieng. A subject-independent temporal framework for behavioural eye-based driver drowsiness detection. Sensors, 26(19):6193, 2026.","https://doi.org/10.3390/s26196193","DOI"],
+["Yaman Albadawi, Aneesa AlRedhaei, and Maen Takruri. Real-time machine learning-based driver drowsiness detection using visual features. Journal of Imaging, 9(5):91, 2023.","https://doi.org/10.3390/jimaging9050091","DOI"],
+["Muzammil Behzad. FACET-VLM: Facial emotion learning with text-guided multiview fusion via vision-language model for 3D/4D facial expression recognition. Neurocomputing, 657:131621, 2025.","https://pure.kfupm.edu.sa/en/publications/facetvlm-facial-emotion-learning-with-text-guided-multiview-fusio/","Record"],
+["Leo Breiman. Random forests. Machine Learning, 45(1):5–32, 2001.","https://doi.org/10.1023/A:1010933404324","DOI"],
+["Leo Breiman, Jerome H Friedman, Richard A Olshen, and Charles J Stone. Classification and regression trees. Wadsworth, 1984.","https://doi.org/10.1201/9781315139470","DOI"],
+["Corinna Cortes and Vladimir Vapnik. Support-vector networks. Machine Learning, 20(3):273–297, 1995.","https://doi.org/10.1007/BF00994018","DOI"],
+["David R Cox. The regression analysis of binary sequences. Journal of the Royal Statistical Society: Series B (Methodological), 20(2):215–242, 1958.","https://doi.org/10.1111/j.2517-6161.1958.tb00292.x","DOI"],
+["Siham Essahraui, Ismail Lamaakal, Ikhlas El Hamly, Yassine Maleh, Ibrahim Ouahbi, Khalid El Makkaoui, Mouncef Filali Bouami, Paweł Pławiak, Osama Alfarraj, and Ahmed A Abd El-Latif. Real-time driver drowsiness detection using facial analysis and machine learning techniques. Sensors, 25(3):812, 2025.","https://doi.org/10.3390/s25030812","DOI"],
+["Ruben Florez, Facundo Palomino-Quispe, Ana Beatriz Alvarez, Roger Jesus Coaquira-Castillo, and Julio Cesar Herrera-Levano. A real-time embedded system for driver drowsiness detection based on visual analysis of the eyes and mouth using convolutional neural network and mouth aspect ratio. Sensors, 24(19):6261, 2024.","https://doi.org/10.3390/s24196261","DOI"],
+["Robert Geirhos, Jörn-Henrik Jacobsen, Claudio Michaelis, Richard Zemel, Wieland Brendel, Matthias Bethge, and Felix A. Wichmann. Shortcut learning in deep neural networks. Nature Machine Intelligence, 2(11):665–673, 2020.","https://doi.org/10.1038/s42256-020-00257-z","DOI"],
+["Reza Ghoddoosian, Marnim Galib, and Vassilis Athitsos. A realistic dataset and baseline temporal model for early drowsiness detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops, 2019.","https://openaccess.thecvf.com/content_CVPRW_2019/html/AMFG/Ghoddoosian_A_Realistic_Dataset_and_Baseline_Temporal_Model_for_Early_Drowsiness_CVPRW_2019_paper.html","CVF"],
+["Sepp Hochreiter and Jürgen Schmidhuber. Long short-term memory. Neural Computation, 9(8):1735–1780, 1997.","https://doi.org/10.1162/neco.1997.9.8.1735","DOI"],
+["Sayash Kapoor and Arvind Narayanan. Leakage and the reproducibility crisis in machine-learning-based science. Patterns, 4(9):100804, 2023.","https://doi.org/10.1016/j.patter.2023.100804","DOI"],
+["Yury Kartynnik, Artsiom Ablavatski, Ivan Grishchenko, and Matthias Grundmann. Real-time facial surface geometry from monocular video on mobile GPUs. In CVPR Workshop on Computer Vision for Augmented and Virtual Reality, 2019.","https://arxiv.org/abs/1907.06724","arXiv"],
+["Diederik P Kingma and Jimmy Ba. Adam: A method for stochastic optimization. In International Conference on Learning Representations, 2015.","https://arxiv.org/abs/1412.6980","arXiv"],
+["Camillo Lugaresi, Jiuqiang Tang, Hadon Nash, Chris McClanahan, Esha Uboweja, Michael Hays, Fan Zhang, Chuo-Ling Chang, Ming Guang Yong, Juhyun Lee, et al. MediaPipe: A framework for building perception pipelines. arXiv preprint arXiv:1906.08172, 2019.","https://arxiv.org/abs/1906.08172","arXiv"],
+["Satya Mallick. Head pose estimation using OpenCV and Dlib. LearnOpenCV, 2016.","https://learnopencv.com/head-pose-estimation-using-opencv-and-dlib/","Web"],
+["Fabian Pedregosa, Gaël Varoquaux, Alexandre Gramfort, Vincent Michel, Bertrand Thirion, Olivier Grisel, Mathieu Blondel, et al. Scikit-learn: Machine learning in Python. Journal of Machine Learning Research, 12:2825–2830, 2011.","https://jmlr.org/papers/v12/pedregosa11a.html","JMLR"],
+["David R Roberts, Volker Bahn, Simone Ciuti, Mark S Boyce, Jane Elith, Gurutzeta Guillera-Arroita, Severin Hauenstein, José J Lahoz-Monfort, Boris Schröder, et al. Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. Ecography, 40(8):913–929, 2017.","https://doi.org/10.1111/ecog.02881","DOI"],
+["Mike Schuster and Kuldip K Paliwal. Bidirectional recurrent neural networks. IEEE Transactions on Signal Processing, 45(11):2673–2681, 1997.","https://doi.org/10.1109/78.650093","DOI"],
+["Tereza Soukupová and Jan Čech. Real-time eye blink detection using facial landmarks. In 21st Computer Vision Winter Workshop, 2016.","https://vision.fe.uni-lj.si/cvww2016/proceedings/papers/05.pdf","PDF"],
+["Carolin Strobl, Anne-Laure Boulesteix, Achim Zeileis, and Torsten Hothorn. Bias in random forest variable importance measures: Illustrations, sources and a solution. BMC Bioinformatics, 8:25, 2007.","https://doi.org/10.1186/1471-2105-8-25","DOI"],
+["Sourabh Vora, Akshay Rangesh, and Mohan M Trivedi. Driver gaze zone estimation using convolutional neural networks: A general framework and ablative analysis. arXiv preprint arXiv:1802.02690, 2018.","https://arxiv.org/abs/1802.02690","arXiv"],
+["Ching-Hua Weng, Ying-Hsiu Lai, and Shang-Hong Lai. Driver drowsiness detection via a hierarchical temporal deep belief network. In Asian Conference on Computer Vision Workshops, 2016.","https://doi.org/10.1007/978-3-319-54526-4_9","DOI"],
+["Mathis Wolter, Julie Stephany Berrio Perez, and Mao Shan. Blinking beyond EAR: A stable eyelid angle metric for driver drowsiness detection and data augmentation. arXiv preprint arXiv:2511.19519, 2025.","https://arxiv.org/abs/2511.19519","arXiv"]];
+q("#refs").innerHTML=BIB.map((r,i)=>`<li><b>[${i+1}]</b><span>${r[0]} <a href="${r[1]}">${r[2]} ↗</a></span></li>`).join("");
+
+/* summary slope chart */
+let met="ba",sel="Full Set";
+const sl=q("#slope");
+seg(q("#metricSeg"),Object.entries(MET),met,k=>{met=k;drawSlope();list();read()});
+const list=()=>{q("#setList").innerHTML=SETS.map(s=>`<li><button type="button" data-s="${s}" aria-pressed="${s===sel}"><i style="background:${HP(s)?"var(--hp)":"var(--no)"}"></i><span>${s}</span><b>${f2(D.rf3[s]["Random frame"][met])}</b></button></li>`).join("")};
+q("#setList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel=b.dataset.s;list();drawSlope();read()});
+const read=()=>{const r=D.rf3[sel];q("#readout").innerHTML=`<div style="border:0"><b style="font-size:17px">${sel}</b><span>${MET[met]}</span></div>`+SPL.map(s=>`<div><span>${s}</span><b>${f2(r[s][met])}%</b></div>`).join("")+`<div><span>Always drowsy</span><b>${[...new Set(REF[met].map(f2))].join(" / ")}</b></div>`};
+const drawSlope=()=>{const W=sl.clientWidth,H=sl.clientHeight;if(!W)return;const nar=W<520;const m={l:nar?36:48,r:nar?14:28,t:26,b:46};const[lo,hi]=DOM[met];
+const o0=nar?16:96;const x=i=>m.l+o0+i*(W-m.l-m.r-o0-16)/2,y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);let g="";
+for(let v=lo;v<=hi;v+=(hi-lo)>60?20:10)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v}</text>`;
+SPL.forEach((t,i)=>{g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${m.t-6}" y2="${H-m.b}" stroke="var(--line)"/><text x="${x(i)}" y="${H-m.b+26}" text-anchor="${i===0?"start":i===2?"end":"middle"}" font-size="${nar?12:14}" font-weight="700" fill="var(--ink)">${nar?["Random","Recording out","Subject out"][i]:t}</text>`});
+const rp=REF[met].map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+const rv=REF[met][0]+(REF[met][1]-REF[met][0])*.3;g+=`<polyline points="${rp}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="6 5"/><text x="${x(0)+(x(1)-x(0))*.3}" y="${y(rv)+(met==="dr"||met==="ba"?18:-9)}" text-anchor="middle" font-size="12" fill="var(--mute)">always predict drowsy</text>`;
+SETS.filter(s=>s!==sel).concat([sel]).forEach(s=>{const r=D.rf3[s],on=s===sel,c=HP(s)?"var(--hp)":"var(--no)";const pts=SPL.map((t,i)=>`${x(i)},${y(r[t][met])}`).join(" ");
+g+=`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${on?4.5:1.5}" stroke-opacity="${on?1:.35}" stroke-linejoin="round" data-s="${s}" style="cursor:pointer"/>`;
+SPL.forEach((t,i)=>{g+=`<circle cx="${x(i)}" cy="${y(r[t][met])}" r="${on?6:3}" fill="${c}" fill-opacity="${on?1:.5}"/>`});
+if(on)SPL.forEach((t,i)=>{g+=`<text x="${x(i)+(i===2?-10:10)}" y="${y(r[t][met])-10}" text-anchor="${i===2?"end":"start"}" font-size="15" font-weight="800" fill="${c}">${f2(r[t][met])}</text>`})});
+if(met==="ba"&&!nar){const a=D.rf3["EAR + MAR"]["Random frame"].ba,b=D.rf3["Full Set"]["Random frame"].ba,bx=x(0)-14;g+=`<path d="M${bx+6},${y(a)} H${bx} V${y(b)} H${bx+6}" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${bx-6}" y="${(y(a)+y(b))/2+5}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">+33.66</text>`}
+sl.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+sl.querySelectorAll("polyline[data-s]").forEach(p=>p.addEventListener("click",()=>{sel=p.dataset.s;list();drawSlope();read()}));
+q("#slopeCap").textContent=`Random Forest ${MET[met].toLowerCase()} (%) for all seven feature sets under the three evaluation splits; red sets include head pose. Dashed: a model that always predicts drowsy.${met==="acc"?" Accuracy rewards that strategy, which is why balanced accuracy is the main metric.":""}`};
+if(D.rf3){list();read();watch(sl,drawSlope)}
+
+/* results grid */
+const MODELS=["Random Forest","Decision Tree","Logistic Regression","Linear SVM","Bi-LSTM"];
+let ev="subject",hmMet="ba",hmSel=null;
+const EV={random:"Random split",subject:"Subject held out",drop:"Drop, random minus subject",nthu:"NTHU-DDD"};
+seg(q("#evSeg"),Object.entries(EV),ev,k=>{ev=k;hm()});
+seg(q("#hmMetricSeg"),Object.entries(MET),hmMet,k=>{hmMet=k;hm()});
+const val=(mo,s)=>{if(ev==="drop"){const a=D.random[mo]?.[s],b=D.subject[mo]?.[s];return a&&b?a[hmMet]-b[hmMet]:null}return D[ev]?.[mo]?.[s]?.[hmMet]??null};
+const shade=v=>{let t,c;if(ev==="drop"){t=Math.min(Math.abs(v)/40,1);c=v>=0?"--hp":"--no"}else if(hmMet==="ba"){t=Math.min(Math.abs(v-50)/40,1);c=v>=50?"--no":"--hp"}else{t=v/100;c="--no"}return[`background:color-mix(in srgb,var(${c}) ${Math.round(8+t*80)}%,var(--bg))`,t>0.55]};
+const hm=()=>{const g=q("#hm");g.style.gridTemplateColumns=`minmax(9em,1.3fr) repeat(${MODELS.length},minmax(0,1fr))`;
+let h=`<div class="h"></div>`+MODELS.map(mo=>`<div class="h">${mo}</div>`).join("");
+SETS.forEach(s=>{h+=`<div class="r" style="color:${HP(s)?"var(--hp)":"var(--no)"}">${s}</div>`;MODELS.forEach(mo=>{const v=val(mo,s);if(v==null){h+=`<div class="na">n/a</div>`;return}const[st,dk]=shade(v);const k=mo+"|"+s;h+=`<button type="button" style="${st}" class="${dk?"dk":""}" data-k="${k}" aria-pressed="${k===hmSel}" aria-label="${mo}, ${s}: ${f2(v)}">${ev==="drop"&&v>0?"+":""}${f2(v)}</button>`})});
+g.innerHTML=h;
+q("#hmNote").textContent=(ev==="random"?"Static classifiers use the random-frame split; the Bi-LSTM uses random windows, which overlap across partitions. ":"")+(ev==="nthu"?"The Bi-LSTM was not applied to NTHU-DDD. ":"")+(ev==="drop"?"Points lost moving from the random split to subject holdout. ":"")+(hmMet==="ba"&&ev!=="drop"?"Blue above 50% chance, red below. ":"")+"Select a cell for every metric.";
+detail()};
+const detail=()=>{if(!hmSel){q("#hmDetail").textContent="";return}const[mo,s]=hmSel.split("|");const src=ev==="drop"?"subject":ev;const r=D[src]?.[mo]?.[s];if(!r){q("#hmDetail").textContent="";return}
+q("#hmDetail").innerHTML=`<b>${mo}, ${s}, ${EV[src]}:</b> balanced accuracy ${f2(r.ba)}, accuracy ${f2(r.acc)}, alert recall ${f2(r.ar)}, drowsy recall ${f2(r.dr)}, precision ${f2(r.prec)}, F1 ${f2(r.f1)}.`};
+q("#hm").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;hmSel=b.dataset.k;q("#hm").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));detail()});
+if(D.subject)hm();
+
+/* fixed tables */
+const T2=[["EAR Only",52.45,51.26,52.63],["MAR Only",50.55,50.07,49.96],["EAR + MAR",54.46,50.52,53.35],["Head Pose Only",79.46,48.23,50.62],["MAR + Head Pose",83.69,48.07,49.04],["EAR + Head Pose",86.31,48.17,51.26],["Full Set",88.12,47.22,50.70]];
+q("#t2 tbody").innerHTML=T2.map(r=>`<tr class="${r[0]==="Full Set"||r[0]==="EAR + MAR"?"hl":""}"><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${f2(v)}</td>`).join("")}</tr>`).join("");
+const T4=[["RF","EAR + MAR",53.35,77.83,28.87,51.32,81.43,21.20],["RF","Full Set",50.70,73.68,27.71,50.41,97.19,3.64],["DT","EAR + MAR",52.73,67.58,37.88,50.80,74.34,27.27],["DT","Full Set",51.75,66.63,36.86,47.69,82.62,12.75],["LR","EAR + MAR",50.24,99.34,1.14,51.17,99.99,2.35],["LR","Full Set",50.84,88.05,13.62,50.44,99.98,0.90],["SVM","EAR + MAR",49.90,99.73,0.08,50.72,100.00,1.44],["SVM","Full Set",50.17,92.80,7.54,50.41,99.98,0.84]];
+q("#t4 tbody").innerHTML=T4.map(r=>`<tr><td>${r[0]}</td><td class="l">${r[1]}</td>${r.slice(2).map(v=>`<td>${f2(v)}</td>`).join("")}</tr>`).join("");
+const S4=[["Main paper",53.35,50.70,50.77,51.11,"−2.65"],["Partition 1",51.93,52.59,52.36,52.28,"+0.66"],["Partition 2",51.93,54.06,53.43,53.42,"+2.13"],["Partition 3",53.33,55.98,55.96,56.01,"+2.65"],["Partition 4",52.28,52.26,52.34,51.47,"−0.02"],["Partition 5",53.85,51.70,51.90,51.53,"−2.15"],["Mean of partitions 1–5",52.66,53.32,53.20,52.94,"+0.65"]];
+const S5=[["42 (main)",50.52,47.22,"−3.30"],["1",53.15,52.88,"−0.27"],["2",54.68,51.22,"−3.46"],["3",51.93,50.82,"−1.11"],["4",50.18,49.42,"−0.76"],["5",51.34,50.15,"−1.19"],["Mean of seeds 1–5",52.26,50.90,"−1.36"]];
+q("#t5 tbody").innerHTML=S4.map(r=>`<tr>${r.map(v=>`<td>${typeof v==="number"?f2(v):v}</td>`).join("")}</tr>`).join("");
+q("#t6 tbody").innerHTML=S5.map(r=>`<tr>${r.map((v,i)=>`<td${i===3?' class="hp"':""}>${typeof v==="number"?f2(v):v}</td>`).join("")}</tr>`).join("");
+const S7=[["Main paper, test","1, 4, 7, 14, 20, 21, 42, 50, 51, 53, 55, 59"],["Main paper, Bi-LSTM validation","24, 30, 35, 37, 38, 49, 54, 58"],["Partition 1","6, 8, 18, 19, 25, 28, 29, 40, 45, 51, 56, 60"],["Partition 2","5, 21, 26, 30, 32, 38, 43, 49, 50, 53, 55, 58"],["Partition 3","4, 10, 16, 17, 22, 24, 27, 31, 33, 35, 41, 57"],["Partition 4","1, 7, 11, 12, 20, 23, 36, 39, 42, 47, 52, 54"],["Partition 5","2, 3, 9, 13, 14, 15, 34, 37, 44, 46, 48, 59"]];
+q("#t7").innerHTML=S7.map(r=>`<tr><td>${r[0]}</td><td class="l" style="white-space:normal">${r[1]}</td></tr>`).join("");
+if(D.subject)q("#s3t").innerHTML=SETS.map(s=>{const r=D.subject["Bi-LSTM"][s];return`<tr class="${s==="EAR + MAR"?"hl":""}"><td>${s}</td><td>${f2(r.acc)}</td><td>${f2(r.ba)}</td><td>${f2(r.dr)}</td><td>${f2(r.ar)}</td></tr>`}).join("");
+
+/* loss curves */
+const KEY=s=>s.toLowerCase().replace(/ \+ /g,"_").replace(/ /g,"_");
+let lsSet="Full Set",lsP="held_out";
+const lsSel=q("#lsSet");lsSel.innerHTML=SETS.map(s=>`<option${s===lsSet?" selected":""}>${s}</option>`).join("");
+const LSP={held_out:"Held-out drivers",random_window:"Random windows",checkpoint:"Rerun with checkpoint"};
+seg(q("#lsSeg"),Object.entries(LSP),lsP,k=>{lsP=k;drawLoss()});
+lsSel.addEventListener("change",()=>{lsSet=lsSel.value;drawLoss()});
+const LREF={held_out:0.6291,random_window:0.635,checkpoint:0.6291};
+const ls=q("#loss");
+const drawLoss=()=>{const W=ls.clientWidth,H=ls.clientHeight;if(!W)return;const h=D.hist?.[`bilstm_${lsP}_${KEY(lsSet)}`];
+if(!h){ls.innerHTML=`<p class="note" style="padding:20px">The checkpoint rerun was done for EAR + MAR and the Full Set only.</p>`;q("#lossRead").innerHTML="";q("#lossCap").textContent="";return}
+const all=h.loss.concat(h.val_loss,[LREF[lsP]]);const lo=Math.floor(Math.min(...all)*10)/10,hi=Math.ceil(Math.max(...all)*10)/10;const m={l:46,r:18,t:16,b:40};const n=h.loss.length;
+const x=i=>m.l+i*(W-m.l-m.r)/(n-1),y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);let g="";
+const step=(hi-lo)>0.6?0.2:0.1;for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v.toFixed(1)}</text>`;
+[1,5,10,15,20].forEach(e=>{if(e<=n)g+=`<text x="${x(e-1)}" y="${H-m.b+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${e}</text>`});
+g+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle" font-size="13" fill="var(--mute)">Epoch</text>`;
+g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(LREF[lsP])}" y2="${y(LREF[lsP])}" stroke="var(--ref)" stroke-dasharray="6 5" stroke-width="1.5"/>`;
+const pl=(a,c,w)=>`<polyline points="${a.map((v,i)=>`${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+g+=pl(h.loss,"var(--ink)",2.5)+pl(h.val_loss,"var(--hp)",3);
+const best=h.val_loss.indexOf(Math.min(...h.val_loss));
+g+=`<circle cx="${x(best)}" cy="${y(h.val_loss[best])}" r="6" fill="var(--bg)" stroke="var(--hp)" stroke-width="2.5"/>`;
+const lx=W-m.r-4;g+=`<text x="${lx}" y="${y(h.loss[n-1])+(h.loss[n-1]<h.val_loss[n-1]?18:-8)}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">training</text><text x="${lx}" y="${y(h.val_loss[n-1])+(h.val_loss[n-1]<h.loss[n-1]?18:-8)}" text-anchor="end" font-size="14" font-weight="800" fill="var(--hp)">validation</text>`;
+ls.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+q("#lossRead").innerHTML=`<div style="border:0"><b style="font-size:17px">${lsSet}</b><span>${LSP[lsP]}</span></div><div><span>Lowest validation loss</span><b>${h.val_loss[best].toFixed(4)} at epoch ${best+1}</b></div><div><span>Validation loss, epoch ${n}</span><b>${h.val_loss[n-1].toFixed(4)}</b></div><div><span>Training loss, epoch ${n}</span><b>${h.loss[n-1].toFixed(4)}</b></div><div><span>Constant-prediction reference</span><b>${lsP==="random_window"?"about ":""}${LREF[lsP].toFixed(lsP==="random_window"?3:4)}</b></div>`;
+q("#lossCap").textContent="Binary cross-entropy per epoch from the saved training histories. Circle: lowest validation loss. Dashed: loss of a model that always predicts the validation drowsy share.";};
+if(D.hist)watch(ls,drawLoss);
+
+/* drivers */
+const dS=q("#drSet");let drSet="Full Set";dS.innerHTML=SETS.map(s=>`<option${s===drSet?" selected":""}>${s}</option>`).join("");
+dS.addEventListener("change",()=>{drSet=dS.value;drawDrv()});
+const POOL=fam=>D.subject[fam==="Bi-LSTM"?"Bi-LSTM":"Random Forest"][drSet].ba;
+const dv=q("#drv");
+const drawDrv=()=>{const W=dv.clientWidth,H=dv.clientHeight;if(!W||!D.drivers)return;const rows=D.drivers.filter(r=>r[1]===drSet);const ids=[...new Set(rows.map(r=>r[2]))];
+const m={l:74,r:18,t:30,b:40},lo=20,hi=90;const x=v=>m.l+(v-lo)/(hi-lo)*(W-m.l-m.r);const rh=(H-m.t-m.b)/ids.length;let g="";
+for(let v=lo;v<=hi;v+=10)g+=`<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${v===50?"var(--ref)":"var(--line)"}" ${v===50?'stroke-dasharray="6 5" stroke-width="1.5"':""}/><text x="${x(v)}" y="${H-m.b+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`;
+g+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle" font-size="13" fill="var(--mute)">Balanced accuracy per driver (%)</text>`;
+ids.forEach((id,i)=>{const cy=m.t+rh*(i+.5);const rf=rows.find(r=>r[2]===id&&r[0]==="Random Forest"),bl=rows.find(r=>r[2]===id&&r[0]==="Bi-LSTM");
+g+=`<text x="${m.l-12}" y="${cy+5}" text-anchor="end" font-size="14" fill="var(--ink)">Driver ${id}</text>`;
+if(rf&&bl)g+=`<line x1="${x(rf[3])}" x2="${x(bl[3])}" y1="${cy}" y2="${cy}" stroke="var(--line)" stroke-width="3"/>`;
+if(rf)g+=`<circle cx="${x(rf[3])}" cy="${cy}" r="7" fill="var(--no)" stroke="var(--bg)" stroke-width="2"><title>Driver ${id}, Random Forest: ${f2(rf[3])}</title></circle>`;
+if(bl)g+=`<circle cx="${x(bl[3])}" cy="${cy}" r="7" fill="var(--lstm)" stroke="var(--bg)" stroke-width="2"><title>Driver ${id}, Bi-LSTM: ${f2(bl[3])}</title></circle>`});
+[["Random Forest","var(--no)"],["Bi-LSTM","var(--lstm)"]].forEach(([fam,c])=>{const px=x(POOL(fam));g+=`<path d="M${px},${m.t-14} l7,7 l-7,7 l-7,-7 z" fill="var(--bg)" stroke="${c}" stroke-width="2.5"/>`});
+dv.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+const st=fam=>{const v=rows.filter(r=>r[0]===fam).map(r=>r[3]);const mu=v.reduce((a,b)=>a+b,0)/v.length;const sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/(v.length-1));return{min:Math.min(...v),max:Math.max(...v),sd,above:v.filter(z=>z>50).length}};
+q("#drRead").innerHTML=`<div style="border:0"><b style="font-size:17px">${drSet}</b><span>12 drivers</span></div>`+["Random Forest","Bi-LSTM"].map(fam=>{const s=st(fam);return`<div><span>${fam}, pooled</span><b>${f2(POOL(fam))}</b></div><div><span>${fam}, range</span><b>${s.min.toFixed(1)} to ${s.max.toFixed(1)}</b></div><div><span>${fam}, std across drivers</span><b>${s.sd.toFixed(1)}</b></div><div><span>${fam}, drivers above 50%</span><b>${s.above} of 12</b></div>`}).join("")};
+if(D.drivers)watch(dv,drawDrv);
+
+/* identity probe */
+const PR={recording:[["Head pose, raw",52.66,"var(--hp)"],["Head pose, sin/cos",53.55,"var(--hp)"],["EAR + MAR",9.35,"var(--no)"],["Most frequent",1.12,"var(--ref)"]],driver:[["Head pose, raw",54.90,"var(--hp)"],["Head pose, sin/cos",56.25,"var(--hp)"],["EAR + MAR",12.76,"var(--no)"],["Most frequent",2.70,"var(--ref)"]]};
+const probe=k=>{q("#probe").innerHTML=PR[k].map(p=>`<div class="bar"><span>${p[0]}</span><div><i style="width:${p[1]}%;background:${p[2]}"></i></div><b>${f2(p[1])}%</b></div>`).join("")};
+seg(q("#prSeg"),[["recording","Recording, 178 classes"],["driver","Driver, 60 classes"]],"recording",probe);probe("recording");
+
+/* robustness */
+const RB={subject:S4.slice(0,6).map(r=>[r[0],r[1],r[2],r[5]]),recording:S5.slice(0,6).map(r=>["Seed "+r[0],r[1],r[2],r[3]])};
+let rb="recording";seg(q("#rbSeg"),[["recording","Recording held out"],["subject","Subject held out"]],rb,k=>{rb=k;drawDumb()});
+const db=q("#dumb");
+const drawDumb=()=>{const W=db.clientWidth,H=db.clientHeight;if(!W)return;const rows=RB[rb];const nar=W<520;const m={l:nar?92:130,r:nar?54:80,t:16,b:40},lo=45,hi=58;
+const x=v=>m.l+(v-lo)/(hi-lo)*(W-m.l-m.r);const rh=(H-m.t-m.b)/rows.length;let g="";
+for(let v=46;v<=hi;v+=2)g+=`<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${v===50?"var(--ref)":"var(--line)"}" ${v===50?'stroke-dasharray="6 5"':""}/><text x="${x(v)}" y="${H-m.b+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`;
+g+=`<text x="${(W+m.l-m.r)/2}" y="${H-4}" text-anchor="middle" font-size="13" fill="var(--mute)">Random Forest balanced accuracy (%)</text>`;
+rows.forEach((r,i)=>{const cy=m.t+rh*(i+.5);g+=`<text x="${m.l-12}" y="${cy+5}" text-anchor="end" font-size="14" fill="var(--ink)" font-weight="${i===0?800:400}">${r[0]}</text><line x1="${x(r[1])}" x2="${x(r[2])}" y1="${cy}" y2="${cy}" stroke="var(--line)" stroke-width="4"/><circle cx="${x(r[1])}" cy="${cy}" r="8" fill="var(--no)"><title>EAR + MAR ${f2(r[1])}</title></circle><circle cx="${x(r[2])}" cy="${cy}" r="8" fill="var(--hp)"><title>Full Set ${f2(r[2])}</title></circle><text x="${W-6}" y="${cy+5}" text-anchor="end" font-size="14" font-weight="800" fill="${r[3].startsWith("−")?"var(--hp)":"var(--no)"}">${r[3]}</text>`});
+db.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`};
+watch(db,drawDumb);
+
+/* sortable tables */
+const MC=[["acc","Acc."],["ba","Bal. acc."],["prec","Precision"],["dr","Drowsy rec."],["ar","Alert rec."],["f1","F1"]];
+const fromGrid=(grid,models)=>{const out=[];models.forEach(mo=>SETS.forEach(s=>{const r=grid?.[mo]?.[s];if(r)out.push([mo,s,...MC.map(c=>r[c[0]])])}));return out};
+const TB={
+s1:{t:"Static classifiers on the 12 held-out UTA-RLDD drivers",h:["Classifier","Feature set",...MC.map(c=>c[1])],r:()=>fromGrid(D.subject,MODELS.slice(0,4)),n:"Every static configuration lands between 48.38% and 53.35% balanced accuracy. Several linear models pass 63% accuracy and 80% F1 while finding almost no alert frames."},
+s2:{t:"Static classifiers trained on UTA-RLDD and tested on NTHU-DDD",h:["Classifier","Feature set",...MC.map(c=>c[1])],r:()=>fromGrid(D.nthu,MODELS.slice(0,4)),n:"Balanced accuracy ranges from 47.69% to 52.25%. EAR Only gives the four best values; the Full Set improves transfer for no classifier. A transfer check, not a comparable NTHU-DDD benchmark."},
+s3:{t:"Bi-LSTM on the 12 held-out drivers, scored on windows",h:["Model","Feature set",...MC.map(c=>c[1])],r:()=>fromGrid(D.subject,["Bi-LSTM"]),n:"Original epoch-20 models."},
+rf:{t:"Static classifiers under the random-frame split",h:["Classifier","Feature set",...MC.map(c=>c[1])],r:()=>fromGrid(D.random,MODELS.slice(0,4)),n:"The random-split values behind the drop figure."},
+rw:{t:"Bi-LSTM under the random-window split",h:["Model","Feature set",...MC.map(c=>c[1])],r:()=>fromGrid(D.random,["Bi-LSTM"]),n:"Overlapping windows can cross partitions, so this split is deliberately optimistic."},
+r3:{t:"Random Forest under all three splits, every metric",h:["Split","Feature set",...MC.map(c=>c[1])],r:()=>{const o=[];SPL.forEach(sp=>SETS.forEach(s=>{const r=D.rf3[s][sp];o.push([sp,s,...MC.map(c=>r[c[0]])])}));return o},n:"Balanced accuracy matches the Random Forest table in the first finding."},
+ck:{t:"Bi-LSTM rerun checkpoints, every metric",h:["Feature set","Checkpoint","Epoch","Val. loss","Acc.","Bal. acc.","Drowsy rec.","Alert rec."],r:()=>(D.ckpt||[]).map(r=>[r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7]]),n:"Constant-prediction validation loss: 0.6291."}};
+const pick=q("#tbPick");pick.innerHTML=Object.entries(TB).map(([k,v])=>`<option value="${k}">${v.t}</option>`).join("");
+let tk="s1",sortC=3,sortD="desc";
+const fmt=(v,i)=>typeof v!=="number"?v:(tk==="ck"&&i===2?String(v):tk==="ck"&&i===3?v.toFixed(4):f2(v));
+const tbl=()=>{const T=TB[tk];const rows=T.r();rows.sort((a,b)=>{const u=a[sortC],v=b[sortC];const c=typeof u==="number"?u-v:String(u).localeCompare(String(v));return sortD==="asc"?c:-c});
+q("#tbView thead").innerHTML=`<tr>${T.h.map((h,i)=>`<th class="${i<2?"l":""}"><button type="button" data-c="${i}" data-dir="${i===sortC?sortD:""}">${h}</button></th>`).join("")}</tr>`;
+q("#tbView tbody").innerHTML=rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${i<2?"l":""}">${fmt(v,i)}</td>`).join("")}</tr>`).join("");q("#tbNote").textContent=T.n};
+pick.addEventListener("change",()=>{tk=pick.value;sortC=tk==="ck"?0:3;sortD=tk==="ck"?"asc":"desc";tbl()});
+q("#tbView thead").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=+b.dataset.c;sortD=c===sortC&&sortD==="desc"?"asc":"desc";if(c!==sortC&&c<2)sortD="asc";sortC=c;tbl()});
+if(D.subject)tbl();
+
+const cp=q("#cp");cp.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(q("#bib").textContent);cp.textContent="Copied"}catch(e){cp.textContent="Select the text above to copy"}setTimeout(()=>{cp.textContent="Copy BibTeX"},2500)});
+route();
+}
+</script>
+</body>
+</html>
